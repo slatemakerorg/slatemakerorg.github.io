@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cream Cheese Moon — an echo chamber song in 5/4</title>
+<title>Cream Cheese Moon — an echo chamber song</title>
 <style>
   html,body{margin:0;height:100%;background:#07060d;color:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
   #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
@@ -23,256 +23,20 @@
   <div id="bar"><i id="fill"></i></div>
   <div id="overlay"><button id="btn">▶ Play</button><div id="hint">Sound on. Tap the video to pause, tap the bottom edge to seek.</div></div>
 </div></div>
+<script src="timing.js"></script>
 <script>
 'use strict';
 /* =====================================================================
-   CREAM CHEESE MOON  —  song + video generated entirely in code.
-   5/4 at 160 BPM, grouped 3+3+2+2.  Everything is a pure function of time.
+   CREAM CHEESE MOON  —  video drawn in code, synced to the recorded song.
+   timing.js holds the beat grid and per-word lyric times measured from the audio.
+   Everything drawn is a pure function of time.
    ===================================================================== */
-const BPM = 160, Q = 60 / BPM, E = Q / 2, BAR = Q * 5;
-const SECTIONS = [['intro',4],['verse1',8],['pre1',4],['chorus1',8],['turn',2],['verse2',8],
-                  ['pre2',4],['chorus2',8],['bridge',8],['build',2],['final',8],['outro',4]];
-const SEC = {}; let TOTAL_BARS = 0;
-for (const [n, len] of SECTIONS) { SEC[n] = { bar: TOTAL_BARS, len, t0: TOTAL_BARS * BAR, t1: (TOTAL_BARS + len) * BAR }; TOTAL_BARS += len; }
-const SONG_END = TOTAL_BARS * BAR, DUR = SONG_END + 3.5;
-
-// D major pentatonic, indexed by single digits in the melody strings
-const P = [57, 59, 62, 64, 66, 69, 71, 74, 76, 78];
-const CH = { D:{b:38,n:[62,66,69]}, A:{b:45,n:[61,64,69]}, Bm:{b:47,n:[62,66,71]}, G:{b:43,n:[62,67,71]}, Em:{b:40,n:[64,67,71]} };
-const PROG = {
-  intro:['D','A','Bm','G'], verse1:['Bm','G','D','A','Bm','G','D','A'], pre1:['G','A','G','A'],
-  chorus1:['D','A','Bm','G','D','A','Bm','G'], turn:['G','A'], pre2:['G','A','G','A'],
-  bridge:['Em','G','Em','A','Em','G','Em','A'], build:['A','A'], outro:['D','A','Bm','G'] };
-PROG.verse2 = PROG.verse1; PROG.chorus2 = PROG.chorus1; PROG.final = PROG.chorus1;
-const TR = { final: 2, outro: 2 };
-
-const R = { 7:'x.xxxxx.x.', 6:'x.xx.xx.x.', 5:'x.xx.xx...', 4:'x.xx..x...', p4:'x..x..x.x.', 3:'x..x..x...', h4:'x.x..x.x..', so:'......x.x.', up:'x.........' };
-const LYR = [
- ['verse1',0,'Back in the day there was|one guy in town',[6,4],'444542 3221'],
- ['verse1',2,'Swore that the moon was a|big cream cheese round',[6,4],'444544 5543'],
- ['verse1',4,'Folks at the din-er just|rolled their eyes',[6,3],'666765 542'],
- ['verse1',6,'Passed him the pie and they|talked all night',[6,3],'444542 233'],
- ['pre1',0,'Then he got a screen and he|typed it all in',[7,4],'2233444 5545'],
- ['pre1',2,'Fif-teen hun-dred strang-ers|said come on in!',[6,'p4'],'556677 8888'],
- ['chorus1',0,'Ech-o! Ech-o!|Ev-ery-one a-grees with me',['h4',7],'9797 8887875',[0,2]],
- ['chorus1',2,'Ech-o! Ech-o!|That\'s the on-ly thing I see',['h4',7],'9797 6665656',[0,2]],
- ['chorus1',4,'Ech-o! Ech-o!|Fif-teen hun-dred just like me',['h4',7],'9797 8887898',[0,2]],
- ['chorus1',6,'In my ech-o, ech-o,|ech-o cham-ber',[6,'p4'],'669797 9787',[2,4,6]],
- ['verse2',0,'Typed you a thing I would|nev-er say',[6,3],'444542 221'],
- ['verse2',2,'Not to your face in a|mil-lion days',[6,3],'444544 543'],
- ['verse2',4,'Can\'t see your eyes so I|can\'t see you flinch',[6,4],'666765 5422'],
- ['verse2',6,'Brave lit-tle thumbs and I|won\'t give an inch',[6,4],'444542 2333'],
- ['pre2',0,'Ev-ery scroll\'s an-oth-er brick|up in the wall',[7,4],'2233444 5545'],
- ['pre2',2,'You stay there and I\'ll stay here|no one at all',[7,'p4'],'5566777 8888'],
- ['chorus2',0,'Ech-o! Ech-o!|Loud-er than I\'ve ev-er been',['h4',7],'9797 8887875',[0,2]],
- ['chorus2',2,'Ech-o! Ech-o!|Noth-ing dif-ferent gets back in',['h4',7],'9797 6665656',[0,2]],
- ['chorus2',4,'Ech-o! Ech-o!|Say it and it comes right back',['h4',7],'9797 8887898',[0,2]],
- ['chorus2',6,'In my ech-o, ech-o,|ech-o cham-ber',[6,'p4'],'669797 9787',[2,4,6]],
- ['bridge',0,'One lit-tle win-dow|glow-ing in the gloom',[5,5],'33343 22231'],
- ['bridge',2,'A thou-sand voi-ces|no-bod-y in the room',[5,6],'33343 554333'],
- ['bridge',4,'All of them a-gree-ing,|all of them the same',[6,5],'666565 55542'],
- ['bridge',6,'And not a sin-gle one|knows my name',[6,3],'666567 888'],
- ['build',0,'So look|up!',['so','up'],'56 8'],
- ['final',0,'Hel-lo! Hel-lo!|We don\'t have to think the same',['h4',7],'9797 8887875',[0,2]],
- ['final',2,'Hel-lo! Hel-lo!|Tell me how it looks to you',['h4',7],'9797 6665656',[0,2]],
- ['final',4,'Hel-lo! Hel-lo!|Pull a chair up, pass the pie',['h4',7],'9797 8887898',[0,2]],
- ['final',6,'Same old moon is shin-ing|o-ver us all',[6,'p4'],'669797 9787'],
-];
-
-/* ---------------- compose: turn the tables above into timed events ---------------- */
-function compose() {
-  const S = { drums:[], bass:[], stabs:[], pads:[], leads:[], arps:[], bells:[], risers:[], lines:[], hooks:[], kicks:[], snares:[] };
-  // vocal-line melody + lyric timing
-  for (const [sec, bar, text, rh, mel, hook] of LYR) {
-    const t0 = SEC[sec].t0 + bar * BAR, tr = TR[sec] || 0;
-    const steps = []; rh.forEach((r, i) => { [...R[r]].forEach((c, j) => { if (c === 'x') steps.push(i * 10 + j); }); });
-    const pitches = [...mel.replace(/ /g, '')].map(Number);
-    const words = []; let si = 0;
-    for (const w of text.replace('|', ' ').split(' ')) {
-      const parts = w.split('-'); words.push({ text: parts.join(''), si, n: parts.length }); si += parts.length;
-    }
-    if (si !== steps.length || si !== pitches.length) throw new Error('lyric mismatch: ' + text + ' ' + si + '/' + steps.length + '/' + pitches.length);
-    const syl = steps.map((s, i) => {
-      const next = i + 1 < steps.length ? steps[i + 1] : s + 4;
-      return { t: t0 + s * E, dur: Math.min(next - s, 4) * E * 0.92, midi: P[pitches[i]] + tr };
-    });
-    const isHook = !!hook, soft = sec === 'bridge';
-    syl.forEach((n, i) => S.leads.push({ ...n, v: soft ? 0.7 : 1, send: isHook && hook.includes(i - (i % 2)) ? 0.9 : 0.22, soft }));
-    for (const w of words) w.t = syl[w.si].t;
-    S.lines.push({ sec, t0, t1: t0 + 2 * BAR, words, end: syl[syl.length - 1].t + 0.6 });
-    if (hook) for (const i of hook) S.hooks.push({ t: syl[i].t, word: sec === 'final' ? 'HELLO!' : 'ECHO!' });
-  }
-  // backing band
-  const D = (t, type, v = 1) => { S.drums.push({ t, type, v }); if (type === 'kick') S.kicks.push(t); if (type === 'snare') S.snares.push(t); };
-  for (const [sec, len] of SECTIONS) {
-    const base = sec.replace(/[12]$/, ''), tr = TR[sec] || 0;
-    for (let b = 0; b < len; b++) {
-      const t = SEC[sec].t0 + b * BAR, ch = CH[PROG[sec][b]], root = ch.b + tr, notes = ch.n.map(n => n + tr);
-      const at = s => t + s * E, last = b === len - 1;
-      const hookBell = (v) => [[0,9],[2,7],[5,9],[7,7]].forEach(([s, p]) => S.bells.push({ t: at(s), midi: P[p] + tr, v }));
-      if (base === 'intro') {
-        S.pads.push({ t, dur: BAR, notes, v: 1 }); hookBell(1);
-        if (b >= 1) for (let s = 0; s < 10; s++) D(at(s), 'hat', [0,3,6,8].includes(s) ? 1 : 0.5);
-        if (b >= 2) { [0,3].forEach(s => D(at(s), 'kick')); D(at(8), 'kick', 0.7); D(at(6), 'snare');
-          [[0,0],[3,0],[6,12],[8,7]].forEach(([s, o]) => S.bass.push({ t: at(s), dur: E * 1.6, midi: root + o, v: 1 })); }
-        if (last) [7,8,9].forEach(s => D(at(s), 'snare', 0.8));
-      } else if (base === 'verse' || base === 'turn') {
-        [0,3].forEach(s => D(at(s), 'kick')); D(at(8), 'kick', 0.75); D(at(6), 'snare');
-        for (let s = 0; s < 10; s++) D(at(s), 'hat', [0,3,6,8].includes(s) ? 1 : 0.45);
-        [[0,0,1],[3,0,1],[5,0,.6],[6,12,1],[8,7,1]].forEach(([s, o, v]) => S.bass.push({ t: at(s), dur: E * (s === 5 ? 0.7 : 1.6), midi: root + o, v }));
-        (b >= 4 || base === 'turn' ? [0,3,6,8] : [3,8]).forEach(s => S.stabs.push({ t: at(s), dur: E * 0.9, notes, v: 0.8 }));
-        if (base === 'turn') hookBell(0.9);
-        if (last) { [7,9].forEach(s => D(at(s), 'snare', 0.8)); if (base === 'turn') D(at(8), 'snare', 0.9); }
-      } else if (base === 'pre') {
-        for (let s = 0; s < 10; s += 2) D(at(s), 'kick'); D(at(6), 'snare');
-        for (let s = 0; s < 10; s++) { D(at(s), 'hat', s % 2 ? 0.9 : 0.5); S.bass.push({ t: at(s), dur: E * 0.8, midi: root, v: 0.8 + b * 0.06 }); }
-        S.stabs.push({ t, dur: BAR * 0.95, notes, v: 0.9 });
-        if (b === len - 2) S.risers.push({ t, dur: 2 * BAR });
-        if (last) for (let s = 6; s < 10; s += 0.5) D(at(s), 'snare', 0.5 + (s - 6) * 0.12);
-      } else if (base === 'chorus' || base === 'final' || base === 'outro') {
-        const big = base !== 'chorus';
-        for (let s = 0; s < 10; s += 2) D(at(s), 'kick');
-        [4,8].forEach(s => { D(at(s), 'snare'); D(at(s), 'clap'); });
-        for (let s = 0; s < 10; s++) { D(at(s), s % 2 ? 'ohat' : 'hat', s % 2 ? 0.8 : 0.6); if (big) D(at(s + 0.5), 'hat', 0.35);
-          S.bass.push({ t: at(s), dur: E * 0.8, midi: root + (s % 2 ? 12 : 0), v: 1 }); }
-        if (b % 4 === 0 || (big && b % 2 === 0)) D(t, 'crash');
-        [0,3,6,8].forEach(s => S.stabs.push({ t: at(s), dur: E * 1.5, notes, v: 1 }));
-        for (let i = 0; i < 20; i++) S.arps.push({ t: t + i * E / 2, midi: notes[i % 3] + 12 + (i % 4 === 3 ? 12 : 0), v: i % 2 ? 0.6 : 1 });
-        if (base === 'outro') hookBell(1);
-        if (last && base !== 'outro') [7,9].forEach(s => D(at(s), 'snare', 0.7));
-        if (last && base === 'outro') for (let s = 6; s < 10; s += 0.5) D(at(s), 'snare', 0.5 + (s - 6) * 0.12);
-      } else if (base === 'bridge') {
-        D(t, 'kick'); D(at(6), 'snare', 0.55);
-        if (b >= 4) { D(at(3), 'kick', 0.8); for (let s = 0; s < 10; s += 2) D(at(s), 'hat', 0.6); }
-        S.pads.push({ t, dur: BAR, notes, v: 1.3 }); S.bass.push({ t, dur: E * 6, midi: root, v: 0.8 });
-        if (b >= 4) [0,3,6,8].forEach((s, i) => S.arps.push({ t: at(s), midi: notes[i % 3] + 12, v: 0.8 }));
-      } else if (base === 'build') {
-        if (b === 0) { S.risers.push({ t, dur: 2 * BAR }); for (let s = 0; s < 10; s += 2) D(at(s), 'kick'); for (let s = 0; s < 10; s++) D(at(s), 'snare', 0.35 + s * 0.04); }
-        else { D(t, 'kick'); D(t, 'crash', 0.7); for (let s = 4; s < 10; s += 0.5) D(at(s), 'snare', 0.4 + (s - 4) * 0.1); }
-        for (let s = 0; s < 10; s++) S.bass.push({ t: at(s), dur: E * 0.8, midi: root, v: 0.7 + b * 0.2 });
-        S.pads.push({ t, dur: BAR, notes, v: 1.2 });
-      }
-    }
-  }
-  // final hit
-  const fin = CH.D; D(SONG_END, 'kick'); D(SONG_END, 'crash');
-  S.stabs.push({ t: SONG_END, dur: 2.2, notes: fin.n.map(n => n + 2), v: 1.2 }); S.bass.push({ t: SONG_END, dur: 2, midi: fin.b + 2, v: 1 });
-  S.bells.push({ t: SONG_END, midi: P[7] + 2, v: 1 });
-  S.kicks.sort((a, b) => a - b); S.snares.sort((a, b) => a - b); S.hooks.sort((a, b) => a.t - b.t);
-  return S;
-}
-const SONG = compose();
-
-/* ---------------- synth: schedule the whole song onto any AudioContext ---------------- */
-const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-// The song is rendered in short windows (few nodes alive at once = fast, even on a phone).
-// Each window writes a dry mix to channel 0 and the echo send to channel 1; mixdown() adds the echo + compressor.
-function schedule(ac, w0, w1) {
-  const mono = () => { const g = ac.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
-  const merge = ac.createChannelMerger(2); merge.connect(ac.destination);
-  const master = mono(); master.connect(merge, 0, 0);
-  const delay = mono(); delay.connect(merge, 0, 1);               // echo send bus
-  const drums = ac.createGain(); drums.connect(master);
-  const music = ac.createGain(); music.connect(master);           // ducked by the kick
-  const win = arr => arr.filter(e => e.t >= w0 && e.t < w1).map(e => ({ ...e, t: e.t - w0 }));
-  const lfo = ac.createOscillator(); lfo.frequency.value = 5.5; const lfoG = ac.createGain(); lfoG.gain.value = 9; lfo.connect(lfoG); lfo.start(0);
-
-  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const nd = nb.getChannelData(0);
-  let seed = 1234567; for (let i = 0; i < nd.length; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; nd[i] = seed / 2147483648 - 1; }
-  const noise = (t, dur, off = 0) => { const s = ac.createBufferSource(); s.buffer = nb; s.start(t, off % 1.5, dur + 0.05); return s; };
-  const osc = (type, f, t, dur, det = 0) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.start(t); o.stop(t + dur + 0.05); return o; };
-  const gain = (dest) => { const g = ac.createGain(); g.gain.value = 0; g.connect(dest); return g; };
-  const filt = (type, f, q = 0.7) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-  const perc = (g, t, peak, dec, att = 0.002) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec); };
-  const adsr = (g, t, dur, peak, att, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.setValueAtTime(peak, t + Math.max(att, dur)); g.gain.linearRampToValueAtTime(0.0001, t + Math.max(att, dur) + rel); };
-
-  for (const d of win(SONG.drums)) {
-    const { t, v } = d;
-    if (d.type === 'kick') {
-      const o = osc('sine', 150, t, 0.4); o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.1);
-      const g = gain(drums); perc(g, t, 1.15 * v, 0.3); o.connect(g);
-      const c = osc('triangle', 900, t, 0.03); const cg = gain(drums); perc(cg, t, 0.35 * v, 0.02, 0.001); c.connect(cg);
-    } else if (d.type === 'snare') {
-      const n = noise(t, 0.22, t * 7); const f = filt('highpass', 1400); const g = gain(drums); perc(g, t, 0.5 * v, 0.17); n.connect(f); f.connect(g);
-      const o = osc('triangle', 200, t, 0.12); o.frequency.exponentialRampToValueAtTime(140, t + 0.08); const og = gain(drums); perc(og, t, 0.4 * v, 0.09); o.connect(og);
-    } else if (d.type === 'clap') {
-      const n = noise(t, 0.25, t * 3); const f = filt('bandpass', 1300, 1.2); const g = gain(drums); n.connect(f); f.connect(g);
-      g.gain.setValueAtTime(0.0001, t); [0, 0.012, 0.025].forEach(o => { g.gain.setValueAtTime(0.55 * v, t + o); g.gain.exponentialRampToValueAtTime(0.05, t + o + 0.011); });
-      g.gain.setValueAtTime(0.5 * v, t + 0.036); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-    } else if (d.type === 'hat' || d.type === 'ohat') {
-      const open = d.type === 'ohat'; const n = noise(t, open ? 0.2 : 0.05, t * 11); const f = filt('highpass', 8000); const g = gain(drums);
-      perc(g, t, (open ? 0.16 : 0.13) * v, open ? 0.16 : 0.035, 0.001); n.connect(f); f.connect(g);
-    } else if (d.type === 'crash') {
-      const n = noise(t, 1.6, 0.3); const f = filt('highpass', 4500); const g = gain(drums); perc(g, t, 0.3 * v, 1.4); n.connect(f); f.connect(g);
-    }
-  }
-  // sidechain duck
-  music.gain.setValueAtTime(1, 0);
-  for (const t0 of SONG.kicks) { const t = t0 - w0; if (t < 0 || t > w1 - w0 + 3) continue; music.gain.setValueAtTime(0.5, t); music.gain.linearRampToValueAtTime(1, t + 0.15); }
-
-  for (const n of win(SONG.bass)) {
-    const f = filt('lowpass', 300, 3); f.frequency.setValueAtTime(1500, n.t); f.frequency.exponentialRampToValueAtTime(260, n.t + 0.16);
-    const g = gain(music); adsr(g, n.t, n.dur, 0.36 * n.v, 0.005, 0.05); f.connect(g);
-    osc('sawtooth', hz(n.midi), n.t, n.dur + 0.1).connect(f); osc('square', hz(n.midi), n.t, n.dur + 0.1, 6).connect(f);
-    const sg = gain(music); adsr(sg, n.t, n.dur, 0.3 * n.v, 0.005, 0.05); osc('sine', hz(n.midi), n.t, n.dur + 0.1).connect(sg);
-  }
-  for (const s of win(SONG.stabs)) {
-    const f = filt('lowpass', 900, 1.5); f.frequency.setValueAtTime(3800, s.t); f.frequency.exponentialRampToValueAtTime(900, s.t + Math.min(0.3, s.dur));
-    const g = gain(music); adsr(g, s.t, s.dur, 0.085 * s.v, 0.006, 0.08); f.connect(g);
-    for (const m of s.notes) { osc('sawtooth', hz(m), s.t, s.dur + 0.15, -9).connect(f); osc('sawtooth', hz(m), s.t, s.dur + 0.15, 9).connect(f); }
-  }
-  for (const p of win(SONG.pads)) {
-    const f = filt('lowpass', 1100); const g = gain(music); adsr(g, p.t, p.dur * 0.9, 0.05 * p.v, 0.35, 0.5); f.connect(g);
-    for (const m of p.notes) { osc('sawtooth', hz(m), p.t, p.dur + 0.6, -7).connect(f); osc('triangle', hz(m - 12), p.t, p.dur + 0.6, 5).connect(f); }
-  }
-  for (const n of win(SONG.leads)) {
-    const f = filt('lowpass', n.soft ? 1800 : 4200, 1); const g = gain(master); adsr(g, n.t, n.dur, 0.2 * n.v, 0.012, 0.07); f.connect(g);
-    const a = osc('square', hz(n.midi), n.t, n.dur + 0.1), b = osc('sawtooth', hz(n.midi), n.t, n.dur + 0.1, 8), c = osc('triangle', hz(n.midi + 12), n.t, n.dur + 0.1);
-    const ag = ac.createGain(); ag.gain.value = 0.45; a.connect(ag); ag.connect(f); b.connect(f); c.connect(f);
-    lfoG.connect(a.detune); lfoG.connect(b.detune);
-    const sg = ac.createGain(); sg.gain.value = n.send; g.connect(sg); sg.connect(delay);
-  }
-  for (const n of win(SONG.arps)) {
-    const g = gain(music); perc(g, n.t, 0.085 * n.v, 0.11, 0.003); osc('square', hz(n.midi), n.t, 0.15).connect(g);
-  }
-  for (const n of win(SONG.bells)) {
-    const g = gain(master); perc(g, n.t, 0.16 * n.v, 0.55, 0.003); osc('sine', hz(n.midi), n.t, 0.7).connect(g);
-    const g2 = gain(master); perc(g2, n.t, 0.05 * n.v, 0.2, 0.003); osc('sine', hz(n.midi) * 3, n.t, 0.3).connect(g2);
-    const sg = ac.createGain(); sg.gain.value = 0.5; g.connect(sg); sg.connect(delay);
-  }
-  for (const r of win(SONG.risers)) {
-    const n = noise(r.t, 1.4, 0); n.loop = true; n.stop(r.t + r.dur);
-    const f = filt('bandpass', 300, 2); f.frequency.setValueAtTime(300, r.t); f.frequency.exponentialRampToValueAtTime(9000, r.t + r.dur);
-    const g = gain(music); g.gain.setValueAtTime(0.0001, r.t); g.gain.linearRampToValueAtTime(0.28, r.t + r.dur); g.gain.linearRampToValueAtTime(0.0001, r.t + r.dur + 0.03);
-    n.connect(f); f.connect(g);
-  }
-}
-async function renderSong(sampleRate = 44100) {
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const N = Math.ceil(DUR * sampleRate), dry = new Float32Array(N), send = new Float32Array(N), WIN = 4 * BAR, TAIL = 3;
-  const jobs = [];
-  for (let w0 = 0; w0 < SONG_END + 0.01; w0 += WIN) {
-    const w1 = w0 + WIN >= SONG_END ? DUR : w0 + WIN;
-    const c = new OAC(2, Math.ceil((Math.min(w1, DUR) - w0 + TAIL) * sampleRate), sampleRate); schedule(c, w0, w1);
-    jobs.push(c.startRendering().then(b => { const o = Math.round(w0 * sampleRate), a = b.getChannelData(0), s = b.getChannelData(1);
-      for (let i = 0; i < a.length && o + i < N; i++) { dry[o + i] += a[i]; send[o + i] += s[i]; } }));
-    if (jobs.length >= 4) await Promise.all(jobs.splice(0));
-  }
-  await Promise.all(jobs);
-  // mixdown: echo (dotted-quarter feedback delay) + bus compressor
-  const off = new OAC(2, N, sampleRate);
-  const mk = d => { const b = off.createBuffer(1, N, sampleRate); b.copyToChannel(d, 0); const s = off.createBufferSource(); s.buffer = b; s.start(0); return s; };
-  const master = off.createGain(); master.gain.value = 0.5;
-  const comp = off.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.12;
-  master.connect(comp); comp.connect(off.destination);
-  const delay = off.createDelay(2); delay.delayTime.value = 3 * E;
-  const fb = off.createGain(); fb.gain.value = 0.42; const dlp = off.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2800;
-  delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(master);
-  mk(dry).connect(master); mk(send).connect(delay);
-  const out = await off.startRendering();
-  for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < N; i++) d[i] = Math.tanh(d[i]); } // soft limiter
-  return out;
-}
+const TRACK = window.TRACK, DUR = TRACK.dur, BEAT = TRACK.beat;
+const SECTIONS = TRACK.sections, SEC = {};
+for (const [n, t0, t1] of SECTIONS) SEC[n] = { t0, t1 };
+const SONG = { beats: TRACK.beats, lines: TRACK.lines, hooks: TRACK.hooks, kicks: [], kstr: [], snares: [], sstr: [] };
+TRACK.beats.forEach((t, i) => { (i % 2 ? SONG.snares : SONG.kicks).push(t); (i % 2 ? SONG.sstr : SONG.kstr).push(TRACK.str[i]); });
+const SECL = {}; for (const l of SONG.lines) (SECL[l.sec] = SECL[l.sec] || []).push(l);
 
 /* ============================= VISUALS ============================= */
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -288,10 +52,13 @@ const SYMS = ['cheese', 'tri', 'star', 'sq', 'ring', 'tri', 'star', 'sq'];
 const BRICK = '#b5523b';
 
 function lastBefore(arr, t) { let lo = 0, hi = arr.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
-const pulse = (arr, t, k = 9) => { const i = lastBefore(arr, t); return i < 0 ? 0 : Math.exp(-(t - arr[i]) * k); };
-const kickP = (t, k) => pulse(SONG.kicks, t, k), snareP = (t, k) => pulse(SONG.snares, t, k);
-const secU = (name, t) => (t - SEC[name].t0) / (SEC[name].t1 - SEC[name].t0);
-const barIn = (name, t) => (t - SEC[name].t0) / BAR;
+const pulse = (arr, str, t, k = 9) => { const i = lastBefore(arr, t); return i < 0 ? 0 : str[i] * Math.exp(-(t - arr[i]) * k); };
+const kickP = (t, k) => pulse(SONG.kicks, SONG.kstr, t, k), snareP = (t, k) => pulse(SONG.snares, SONG.sstr, t, k);
+const secU = (name, t) => clamp((t - SEC[name].t0) / (SEC[name].t1 - SEC[name].t0));
+// which lyric line of a section we are in: li = index (-1 before the first), lu = 0..1 through it, lt = seconds into it
+function lineState(sec, t) { const L = SECL[sec]; let li = -1; for (let i = 0; i < L.length; i++) if (t >= L[i].t0) li = i;
+  if (li < 0) return { li, lu: 0, lt: 0, L }; const nx = li + 1 < L.length ? L[li + 1].t0 : SEC[sec].t1;
+  return { li, lu: clamp((t - L[li].t0) / (nx - L[li].t0)), lt: t - L[li].t0, L }; }
 
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); }
@@ -377,7 +144,7 @@ function town(t, a = 1) { // shared backdrop
   ctx.fillStyle = '#2d2157'; ctx.fillRect(0, 500, W, 220);
 }
 function sVerse1(t) {
-  const li = clamp(Math.floor(barIn('verse1', t) / 2), 0, 3), lu = (barIn('verse1', t) / 2) % 1, lt = lu * 2 * BAR;
+  const { li, lu, lt, L } = lineState('verse1', t);
   town(t);
   const cheesy = li === 1 && lu > 0.25 ? 1 : 0;
   moon(1060, 120 - kickP(t) * 8, 62 + kickP(t) * 4, cheesy);
@@ -391,21 +158,22 @@ function sVerse1(t) {
     else if (li === 1) { mood = 'flat'; }
     else if (li === 2) { mood = 'flat'; const a = t * 9 + i; look = [Math.cos(a), Math.sin(a) * 0.9 - 0.2]; }
     const p = person(x, 580, 1.15, col, { b, mood, look });
-    if (i === guy) bubble(p.hx + 10, p.hy - 6, 150, 70, back((barIn('verse1', t) - 0.1) * 2) * (1 + 0.06 * kickP(t)), () => sym('cheese', 22));
-    else if (li === 1 && lu > 0.3) bubble(p.hx, p.hy - 6, 50, 46, back((lt - 1.1 - i * 0.08) * 4), () => sym('?', 20, '#555'));
+    if (i === guy) bubble(p.hx + 10, p.hy - 6, 150, 70, li < 0 ? 0 : back((t - L[0].t0 - 0.2) * 2.5) * (1 + 0.06 * kickP(t)), () => sym('cheese', 22));
+    else if (li === 1 && lu > 0.3) bubble(p.hx, p.hy - 6, 50, 46, back((lt - 1.0 - i * 0.08) * 4), () => sym('?', 20, '#555'));
     else if (li === 2) bubble(p.hx, p.hy - 6, 74, 44, back((lt - 0.2 - rnd(i) * 0.5) * 4), () => sym(i % 2 ? 'ha!' : 'pfft', i % 2 ? 17 : 14, '#555'));
-    else if (li === 3) { const k = (t * 1.6 + rnd(i) * 3) % 1; ctx.globalAlpha = 1 - k; ctx.fillStyle = PAL[(i * 3 + 1) % 8]; ctx.save(); ctx.translate(p.hx + Math.sin(k * 6 + i) * 12, p.hy - 20 - k * 70); sym('♪', 16, PAL[(i * 3 + 1) % 8]); ctx.restore(); ctx.globalAlpha = 1; }
+    else if (li === 3) { const k = (t * 1.6 + rnd(i) * 3) % 1; ctx.globalAlpha = 1 - k; ctx.save(); ctx.translate(p.hx + Math.sin(k * 6 + i) * 12, p.hy - 20 - k * 70); sym('♪', 16, PAL[(i * 3 + 1) % 8]); ctx.restore(); ctx.globalAlpha = 1; }
   }
   if (li === 3) { const u = clamp(lu * 1.25), px = lerp(190, 190 + guy * 150, ease(u)), hop = Math.abs(Math.sin(u * Math.PI * guy)); pie(px, 470 - hop * 50, 1.2, Math.sin(t * 8) * 0.1); }
+  const f = t - SEC.verse1.t0; if (f < 0.6) { ctx.fillStyle = `rgba(11,10,36,${1 - f / 0.6})`; ctx.fillRect(0, 0, W, H); }
 }
 function sPre1(t) {
-  const bi = barIn('pre1', t), k = kickP(t);
+  const { li, lu } = lineState('pre1', t), k = kickP(t);
   sky('#070714', '#12122b', 0.5, t);
   // globe
   const cx = 640, cy = 265, rx = 430, ry = 175;
   ctx.strokeStyle = 'rgba(120,150,255,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
   for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.ellipse(cx, cy, rx * i / 4, ry, 0, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry * i / 4, 0, 0, TAU); ctx.stroke(); }
-  const gx = 640, gy = 585, lit = clamp((bi - 2) / 1.8);
+  const gx = 640, gy = 585, lit = li >= 1 ? clamp(lu * 1.2) : 0;
   for (let i = 0; i < 150; i++) {
     const a = rnd(i) * TAU, r = Math.sqrt(rnd(i + 50)), x = cx + Math.cos(a) * r * rx * 0.95, y = cy + Math.sin(a) * r * ry * 0.95;
     const mine = i % 3 === 0, on = mine && rnd(i + 77) < lit;
@@ -413,15 +181,15 @@ function sPre1(t) {
     ctx.fillStyle = on ? '#ffd23f' : mine ? 'rgba(255,210,63,.25)' : PAL[1 + i % 7]; ctx.globalAlpha = on ? 1 : mine ? 1 : 0.28; circle(x, y, on ? 5 + k * 3 : 3); ctx.fill(); ctx.globalAlpha = 1;
   }
   // search box
-  const q = 'is the moon made of cream cheese?', nch = Math.floor(clamp((bi - 0.2) / 1.6) * q.length);
+  const q = 'is the moon made of cream cheese?', nch = Math.floor((li < 0 ? 0 : li === 0 ? clamp(lu * 1.25) : 1) * q.length);
   ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(340, 26, 600, 54, 27); ctx.fill();
   text(q.slice(0, nch) + (Math.floor(t * 4) % 2 ? '|' : ''), 372, 54, 26, '#222', 'left', 600);
-  if (bi > 2) { const n = Math.round(1 + ease(lit) * 1499); text(n.toLocaleString('en-US'), 900, 520, 64 + k * 8, '#ffd23f'); text('people agree', 900, 572, 30, '#fff'); }
-  person(gx, gy, 1.25, PAL[0], { b: k, mood: bi > 2 ? 'happy' : 'o', look: [0.6, 0.6], phone: 1 });
+  if (li >= 1) { const n = Math.round(1 + ease(lit) * 1499); text(n.toLocaleString('en-US'), 900, 520, 64 + k * 8, '#ffd23f'); text('people agree', 900, 572, 30, '#fff'); }
+  person(gx, gy, 1.25, PAL[0], { b: k, mood: li >= 1 ? 'happy' : 'o', look: [0.6, 0.6], phone: 1 });
 }
 function chamber(cx, cy, sc, col, symbol, t, big) {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
-  for (let i = 0; i < 7; i++) { const u = ((t / (Q * 2) + i / 7) % 1), r = u * 640; ctx.globalAlpha = (1 - u) * 0.55; ctx.strokeStyle = col; ctx.lineWidth = 10 * (1 - u) + 2; ctx.beginPath(); ctx.ellipse(0, 40, r, r * 0.52, 0, 0, TAU); ctx.stroke(); }
+  for (let i = 0; i < 7; i++) { const u = ((t / (BEAT * 2) + i / 7) % 1), r = u * 640; ctx.globalAlpha = (1 - u) * 0.55; ctx.strokeStyle = col; ctx.lineWidth = 10 * (1 - u) + 2; ctx.beginPath(); ctx.ellipse(0, 40, r, r * 0.52, 0, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = 1;
   const rings = [[20, 420, 0.5], [14, 300, 0.68], [8, 185, 0.9]];
   rings.forEach(([n, rad, s], ri) => { const dly = (3 - ri) * 0.11;
@@ -449,15 +217,16 @@ function quadBg(t, a = 1) { ctx.fillStyle = '#09060f'; ctx.fillRect(0, 0, W, H);
 function quadChambers(t) { QUAD.forEach(([x, y, c, s], i) => { ctx.save(); ctx.beginPath(); ctx.rect(i % 2 * 640, i < 2 ? 0 : 310, 640, i < 2 ? 310 : 410); ctx.clip(); chamber(x, y, 0.46, c, s, t, false); ctx.restore(); }); }
 function sChorus1(t) { chamberBg('#a86b00', t); chamber(640, 285, 1, PAL[0], 'cheese', t, true); hookText(t, 96, false); }
 function sTurn(t) {
-  const u = ease(secU('turn', t) * 1.15);
+  const u = ease(secU('turn', t) * 2.2);
   chamberBg('#a86b00', t); ctx.globalAlpha = u; quadBg(t); ctx.globalAlpha = 1;
   QUAD.forEach(([x, y, c, s], i) => { ctx.save(); if (i === 0) chamber(lerp(640, x, u), lerp(285, y, u), lerp(1, 0.46, u), c, s, t, false);
     else { ctx.globalAlpha = clamp(u * 2 - 0.5 - i * 0.12); if (ctx.globalAlpha > 0) { ctx.beginPath(); ctx.rect(i % 2 * 640, i < 2 ? 0 : 310, 640, 410); ctx.clip(); chamber(x, y, 0.46, c, s, t, false); } } ctx.restore(); });
-  ctx.globalAlpha = clamp(secU('turn', t) * 4 - 0.6);
+  ctx.globalAlpha = clamp(secU('turn', t) * 5 - 2.4);
   ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(330, 268, 620, 84, 42); ctx.fill(); text('…and everybody gets one.', 640, 311, 44, '#fff'); ctx.globalAlpha = 1;
+  if (secU('turn', t) < 0.5) hookText(t, 96, false);
 }
 function sVerse2(t) {
-  const bi = barIn('verse2', t), li = clamp(Math.floor(bi / 2), 0, 3), lu = (bi / 2) % 1;
+  const { li, lu, L } = lineState('verse2', t);
   const face = li === 1 ? ease(Math.min(lu * 5, (1 - lu) * 9)) : 0; // "not to your face": wall drops
   ctx.fillStyle = '#04131a'; ctx.fillRect(0, 0, 640, H); ctx.fillStyle = '#1c0707'; ctx.fillRect(640, 0, 640, H);
   if (face > 0) { ctx.globalAlpha = face; sky('#2b2350', '#5c4a8a', 0, t); ctx.fillStyle = '#3d3170'; ctx.fillRect(0, 590, W, 130); ctx.globalAlpha = 1; }
@@ -465,9 +234,9 @@ function sVerse2(t) {
   for (const [x, c] of [[LX, '#4ecdc4'], [RX, '#ff6b6b']]) { const g = ctx.createRadialGradient(x, 430, 10, x, 430, 330); g.addColorStop(0, c + '55'); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fillRect(x - 340, 80, 680, 620); }
   // insults: one per kick (and per 8th in the last line)
   const shots = [];
-  { const s0 = SEC.verse2.t0; for (let n = 0; n < 80; n++) { const tt = s0 + n * E, b = Math.floor(n / 10), s = n % 10, l = Math.floor(b / 2);
-      if (l === 0 && [0,3,6,8].includes(s)) shots.push([tt, 0, n]); else if (l === 2 && [0,3,6,8].includes(s)) shots.push([tt, n % 4 < 2 ? 0 : 1, n]); else if (l === 3 && s % 1 === 0 && s !== 9) shots.push([tt, n % 2, n]);
-      else if (l === 1 && [0,6].includes(s) && b === 2) shots.push([tt, 1, n]); } }
+  { let first1 = true; SONG.beats.forEach((tt, j) => { if (tt < L[0].t0 || tt >= SEC.verse2.t1) return; let l = 0; for (let i = 0; i < L.length; i++) if (tt >= L[i].t0) l = i;
+      if (l === 0 && j % 2 === 0) shots.push([tt, 0, j]); else if (l === 1 && first1) { first1 = false; shots.push([tt, 1, j]); }
+      else if (l === 2) shots.push([tt, j % 2, j]); else if (l === 3) { shots.push([tt, j % 2, j]); shots.push([tt + BEAT / 2, (j + 1) % 2, j + 500]); } }); }
   let hitL = 0, hitR = 0; const G = ['#$@!', '@#%&!', '!!!', 'U R #@$%', '&%$#', 'L0L NO', '#!?*'];
   const mad = li !== 1 || face < 0.5;
   const pl = person(LX, Y, S, PAL[2], { b: kickP(t, 8) * 0.6, mood: mad ? 'mad' : 'flat', look: mad ? [1, 0.2] : [-0.6, 0.7], phone: mad ? 1 : 0, blank: li === 2, dx: 0 });
@@ -487,11 +256,10 @@ function sVerse2(t) {
 function clusters(t, moodFn) { QUAD.forEach(([x, y, c], q) => { for (let i = 0; i < 6; i++) { const px = x + (i - 2.5) * 62 + (q % 2 ? 30 : -30), py = (q < 2 ? 250 : 585) - (i % 2) * 26;
   person(px, py, 0.95, c, { b: (i + q) % 2 ? kickP(t, 8) : snareP(t, 8), mood: moodFn ? moodFn(q, i) : 'flat', look: [q % 2 ? -0.8 : 0.8, q < 2 ? 0.5 : -0.5] }); } }); }
 function sPre2(t) {
-  const u = secU('pre2', t), bi = barIn('pre2', t);
-  quadBg(t, 0.9); clusters(t, (q, i) => bi > 2 ? 'sad' : 'flat');
-  const steps = Math.floor(bi * 10) / 40; walls(clamp(steps * 1.25), clamp(steps * 1.25));
-  // newest bricks drop in with a flash
-  ctx.globalAlpha = kickP(t, 6) * 0.25; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  const u = secU('pre2', t), { li } = lineState('pre2', t);
+  quadBg(t, 0.9); clusters(t, () => li >= 1 ? 'sad' : 'flat');
+  const amt = clamp(Math.floor(u * 22) / 22 * 1.2); walls(amt, amt);
+  ctx.globalAlpha = kickP(t, 6) * 0.2; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
 }
 function sChorus2(t) { quadBg(t); quadChambers(t); walls(1, 1); hookText(t, 300, false); }
 function building(t, lit) {
@@ -501,14 +269,14 @@ function building(t, lit) {
       ctx.fillStyle = on ? '#bfe9ff' : '#181830'; if (on) { ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 16; } ctx.fillRect(x, y, 50, 54); ctx.shadowBlur = 0;
       if (on) { ctx.fillStyle = '#0c1020'; rr(x + 16, y + 26, 18, 28, [9, 9, 0, 0]); ctx.fill(); } } }
 }
-function room(t, lookUp = 0) {
+function room(t, lookUp = 0, amt = 1) {
   ctx.fillStyle = '#05050d'; ctx.fillRect(0, 0, W, H);
   // window with moon
   ctx.fillStyle = '#0d1030'; rr(880, 90, 250, 250, 8); ctx.fill(); ctx.save(); ctx.beginPath(); ctx.rect(880, 90, 250, 250); ctx.clip(); moon(1010, 200, 52 + lookUp * 10, 0, 0.5 + lookUp); ctx.restore();
   ctx.strokeStyle = '#1d2147'; ctx.lineWidth = 8; ctx.strokeRect(880, 90, 250, 250); ctx.beginPath(); ctx.moveTo(1005, 90); ctx.lineTo(1005, 340); ctx.moveTo(880, 215); ctx.lineTo(1130, 215); ctx.stroke();
   const g = ctx.createRadialGradient(560, 470, 10, 560, 470, 380); g.addColorStop(0, `rgba(159,232,255,${0.35 * (1 - lookUp * 0.7)})`); g.addColorStop(1, 'rgba(159,232,255,0)'); ctx.fillStyle = g; ctx.fillRect(100, 60, 900, 640);
   // identical bubbles drifting around
-  const bi = barIn('bridge', t), nb = Math.floor(clamp((bi - 1.5) / 4) * 26) + 3;
+  const nb = Math.floor(clamp(amt) * 26) + 3;
   for (let i = 0; i < nb; i++) { const a = rnd(i) * TAU + t * (0.12 + rnd(i + 4) * 0.1) * (i % 2 ? 1 : -1), r = 210 + rnd(i + 9) * 250, x = 520 + Math.cos(a) * r * 1.25, y = 330 + Math.sin(a) * r * 0.62;
     ctx.globalAlpha = (0.25 + 0.3 * rnd(i + 2)) * (1 - lookUp); bubble(x, y, 84, 42, 0.8 + rnd(i + 6) * 0.5, () => sym('cheese', 12)); }
   ctx.globalAlpha = 1;
@@ -516,42 +284,41 @@ function room(t, lookUp = 0) {
   person(520, 590, 2.0, PAL[0], { b: 0, mood: lookUp > 0.5 ? 'o' : 'sad', look: lookUp > 0.3 ? [1, -0.9] : [0.5, 0.9], phone: lookUp > 0.6 ? 0 : 1 });
 }
 function sBridge(t) {
-  const bi = barIn('bridge', t);
-  if (bi < 2) building(t, 0);
-  else if (bi < 6) room(t);
-  else building(t, ease((bi - 6) / 1.6) * 0.75);
-  const f = Math.min(Math.abs(bi - 2), Math.abs(bi - 6)); if (f < 0.12) { ctx.fillStyle = `rgba(0,0,0,${1 - f / 0.12})`; ctx.fillRect(0, 0, W, H); }
+  const { L } = lineState('bridge', t), a = L[1].t0 - 0.2, b = L[3].t0 - 0.2;
+  if (t < a) building(t, 0);
+  else if (t < b) room(t, 0, (t - a) / (b - a) * 1.3);
+  else building(t, ease((t - b) / 3.2) * 0.75);
+  const f = Math.min(Math.abs(t - a), Math.abs(t - b), t - SEC.bridge.t0); if (f < 0.2) { ctx.fillStyle = `rgba(0,0,0,${1 - f / 0.2})`; ctx.fillRect(0, 0, W, H); }
 }
 function sBuild(t) {
-  const u = secU('build', t); room(t, ease(u * 1.6));
-  const up = t - (SEC.build.t0 + BAR); if (up > -6 * E * 0 && u > 0.3) { ctx.globalAlpha = clamp((u - 0.3) * 4); text('LOOK UP', 520, 170, 90 + u * 40 + snareP(t, 12) * 10, '#fff'); ctx.globalAlpha = 1; }
-  if (u > 0.8) { ctx.fillStyle = `rgba(255,244,214,${(u - 0.8) * 5})`; ctx.fillRect(0, 0, W, H); }
+  const w = SECL.build[0].words, lookT = w[1].t, upT = w[2].t, end = SEC.build.t1;
+  room(t, ease((t - (lookT - 1.6)) / 1.6), 1);
+  if (t > lookT) { ctx.globalAlpha = clamp((t - lookT) * 6); text(t > upT ? 'LOOK UP' : 'LOOK', 520, 170, 96 + (t - lookT) * 30 + Math.exp(-(Math.max(0, t - upT)) * 8) * (t > upT ? 30 : 0), '#fff'); ctx.globalAlpha = 1; }
+  if (t > end - 0.45) { ctx.fillStyle = `rgba(255,244,214,${(t - (end - 0.45)) / 0.45})`; ctx.fillRect(0, 0, W, H); }
+  const f = t - SEC.build.t0; if (f < 0.3) { ctx.fillStyle = `rgba(0,0,0,${1 - f / 0.3})`; ctx.fillRect(0, 0, W, H); }
 }
 function crowd(t, n = 15) {
   for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) { if ((i + row) % 2) continue; const id = i + row * 31, x = 70 + i * 81 + Math.sin(t * 0.7 + id) * 10, y = row ? 590 : 530;
-    const ci = Math.floor(rnd(id + 11) * 8), col = PAL[ci], b = (i % 3 === 0 ? kickP(t, 7) : i % 3 === 1 ? snareP(t, 7) : kickP(t - E, 7));
+    const ci = Math.floor(rnd(id + 11) * 8), col = PAL[ci], b = (i % 3 === 0 ? kickP(t, 7) : i % 3 === 1 ? snareP(t, 7) : kickP(t - BEAT / 2, 7));
     const p = person(x, y, row ? 1.25 : 1.05, col, { b, mood: i % 4 === 1 ? 'o' : 'happy', look: [Math.sin(t * 1.3 + id * 2), -0.2] });
-    const ph = (t / (BAR * 2) + rnd(id)) % 1; if (ph < 0.45) bubble(p.hx, p.hy - 4, 58, 44, back(ph * 8) * clamp((0.45 - ph) * 12), () => sym(SYMS[ci] === 'cheese' ? 'ring' : SYMS[ci], 13, col)); }
+    const ph = (t / (BEAT * 8) + rnd(id)) % 1; if (ph < 0.45) bubble(p.hx, p.hy - 4, 58, 44, back(ph * 8) * clamp((0.45 - ph) * 12), () => sym(SYMS[ci] === 'cheese' ? 'ring' : SYMS[ci], 13, col)); }
 }
 function sFinal(t) {
-  const u = secU('final', t), bi = barIn('final', t), tt = t - SEC.final.t0;
+  const tt = t - SEC.final.t0, PL = SECL.final.find(l => l.words.some(w => /pie/.test(w.text)));
   sky('#ff9a76', '#ffe3a3', 0, t);
   const g = ctx.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, '#6a8fe8'); g.addColorStop(1, 'rgba(255,170,130,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 400);
   moon(1060, 120 - kickP(t) * 8, 62 + kickP(t) * 4, 0, 1);
   ctx.fillStyle = '#e8785a'; ctx.beginPath(); ctx.moveTo(0, 470); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 450 + Math.sin(x * 0.006) * 30 + Math.sin(x * 0.017) * 12); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
   ctx.fillStyle = '#c95f52'; ctx.fillRect(0, 500, W, 220);
   crowd(t);
-  if (bi >= 4 && bi < 6) { const pu = (bi - 4) / 2, px = lerp(110, 1170, pu); pie(px, 400 - Math.abs(Math.sin(pu * Math.PI * 7)) * 60, 1.3, Math.sin(t * 9) * 0.15); }
+  if (t >= PL.t0 && t < PL.end + 0.4) { const pu = (t - PL.t0) / (PL.end + 0.4 - PL.t0), px = lerp(110, 1170, pu); pie(px, 400 - Math.abs(Math.sin(pu * Math.PI * 7)) * 60, 1.3, Math.sin(t * 9) * 0.15); }
   // the walls come down
   if (tt < 3) for (const b of [...WALLV, ...WALLH]) { const id = b.x * 0.37 + b.y * 1.3, d = tt - rnd(id) * 0.35; const vx = (rnd(id + 1) - 0.5) * 700, vy = -200 - rnd(id + 2) * 500, x = b.x + (d > 0 ? vx * d : 0), y = b.y + (d > 0 ? vy * d + 1100 * d * d : 0);
     if (y > H + 40) continue; ctx.save(); ctx.translate(x + 20, y + 10); ctx.rotate(d > 0 ? (rnd(id + 4) - 0.5) * 9 * d : 0); brick(-20, -10, 40, 20); ctx.restore(); }
   if (tt < 0.5) { ctx.fillStyle = `rgba(255,244,214,${1 - tt * 2})`; ctx.fillRect(0, 0, W, H); }
   hookText(t, 210, true);
 }
-function sOutro(t) {
-  const u = secU('outro', t), tt = t - SEC.outro.t0, after = t - SONG_END;
-  sFinalBackdrop(t, ease(u * 1.5));
-}
+function sOutro(t) { sFinalBackdrop(t, ease((t - SEC.outro.t0) / 9)); }
 function sFinalBackdrop(t, rise) {
   sky('#ff9a76', '#ffe3a3', 0, t);
   const g = ctx.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, '#6a8fe8'); g.addColorStop(1, 'rgba(255,170,130,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 400);
@@ -562,20 +329,22 @@ function sFinalBackdrop(t, rise) {
   ctx.save(); ctx.translate(0, rise * 115);
   ctx.fillStyle = '#e8785a'; ctx.beginPath(); ctx.moveTo(0, 470); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 450 + Math.sin(x * 0.006) * 30 + Math.sin(x * 0.017) * 12); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
   ctx.fillStyle = '#c95f52'; ctx.fillRect(0, 500, W, 220); crowd(t); ctx.restore();
-  const a = clamp((t - SEC.outro.t0 - BAR) / 1.2);
-  if (a > 0) { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,10,30,.55)'; rr(250, 392, 780, 150, 30); ctx.fill(); text('CREAM CHEESE MOON', 640, 440, 58, '#fff'); text('log off.  knock on a door.  pass the pie.', 640, 502, 30, '#ffd23f', 'center', 700); ctx.globalAlpha = 1; }
+  const a = clamp((t - SEC.outro.t0 - 11.6) / 1.2), ps = clamp((t - SEC.outro.t0 - 17.4) / 1.0);
+  if (a > 0) { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,10,30,.55)'; rr(250, 392, 780, 150 + ps * 44, 30); ctx.fill(); text('CREAM CHEESE MOON', 640, 440, 58, '#fff'); text('log off.  knock on a door.  pass the pie.', 640, 502, 30, '#ffd23f', 'center', 700); ctx.globalAlpha = 1; }
+  if (ps > 0) { ctx.globalAlpha = ps; text('p.s. the moon is not made of cream cheese.  (probably.)', 640, 552, 23, '#fff', 'center', 600); ctx.globalAlpha = 1; }
 }
 function sIntro(t) {
-  const u = secU('intro', t), bi = barIn('intro', t), k = Math.max(kickP(t), pulse(SONG.bells.map(b => b.t), t, 7) * 0.6);
+  const k = kickP(t), bi = lastBefore(SONG.beats, t);
   sky('#0b0a24', '#2a1d5c', 1, t);
-  moon(640, 250, 130 + k * 10, bi % 2 >= 1 && bi >= 2 ? 1 : 0, 1.2);
+  moon(640, 250, 130 + k * 10, t > 4.5 && Math.floor(bi / 4) % 2 === 1 ? 1 : 0, 1.2);
   ctx.globalAlpha = clamp(t / 1.2); text('CREAM CHEESE MOON', 640, 470, 82 + k * 5, '#fff');
-  ctx.globalAlpha = clamp((t - 1.5) / 1.2); text('an echo chamber song  ·  in 5/4', 640, 545, 30, '#ffd23f', 'center', 700);
+  ctx.globalAlpha = clamp((t - 1.5) / 1.2); text('an echo chamber song', 640, 545, 30, '#ffd23f', 'center', 700);
   ctx.globalAlpha = 1;
-  for (let i = 0; i < 5; i++) { const on = Math.floor((t / Q) % 5) === i && bi >= 1; ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.25)'; circle(576 + i * 32, 610, on ? 10 : 6); ctx.fill(); }
+  for (let i = 0; i < 4; i++) { const on = bi >= 0 && bi % 4 === i; ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.25)'; circle(592 + i * 32, 610, on ? 10 : 6); ctx.fill(); }
+  const f = SEC.intro.t1 - t; if (f < 0.6) { ctx.fillStyle = `rgba(11,10,36,${1 - f / 0.6})`; ctx.fillRect(0, 0, W, H); }
 }
 function lyrics(t) {
-  let L = null; for (const l of SONG.lines) if (t >= l.t0 - 0.25 && t < Math.max(l.t1 - 0.25, l.end)) L = l;
+  let L = null; for (const l of SONG.lines) if (t >= l.t0 && t < l.end) L = l;
   if (!L) return;
   const g = ctx.createLinearGradient(0, 590, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,.75)'); ctx.fillStyle = g; ctx.fillRect(0, 590, W, 130);
   ctx.font = FONT(42); const sp = 13; const ws = L.words.map(w => ctx.measureText(w.text).width); let x = 640 - (ws.reduce((a, b) => a + b, 0) + sp * (ws.length - 1)) / 2;
@@ -589,15 +358,16 @@ const SCENES = { intro: sIntro, verse1: sVerse1, pre1: sPre1, chorus1: sChorus1,
 function draw(t) {
   t = clamp(t, 0, DUR);
   let name = 'outro'; for (const [n] of SECTIONS) if (t < SEC[n].t1) { name = n; break; }
+  const v2 = name === 'verse2' ? lineState('verse2', t).li : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.clearRect(0, 0, W, H);
   ctx.save();
-  const shake = /chorus|final/.test(name) ? kickP(t, 14) * 5 : name === 'verse2' && barIn('verse2', t) >= 6 ? kickP(t, 14) * 7 : 0;
+  const shake = /chorus|final/.test(name) ? kickP(t, 14) * 5 : v2 >= 3 ? Math.max(kickP(t, 14), snareP(t, 14)) * 7 : 0;
   if (shake) { ctx.translate(W / 2, H / 2); ctx.scale(1 + shake * 0.003, 1 + shake * 0.003); ctx.translate(-W / 2 + Math.sin(t * 90) * shake * 0.5, -H / 2 + Math.cos(t * 70) * shake * 0.5); }
   SCENES[name](t);
   ctx.restore();
   vignette(name === 'final' || name === 'outro' ? 0.2 : 0.5);
   lyrics(t);
-  if (t > SONG_END + 1.5) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - SONG_END - 1.5) / 1.8)})`; ctx.fillRect(0, 0, W, H); }
+  if (t > DUR - 2.6) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - (DUR - 2.6)) / 2.2)})`; ctx.fillRect(0, 0, W, H); }
 }
 
 /* ============================= PLAYER ============================= */
@@ -612,7 +382,7 @@ overlay.addEventListener('click', async () => {
   try {
     if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); }
     await ac.resume();
-    if (!buf) { busy = true; btn.textContent = 'Rendering the song…'; await new Promise(r => setTimeout(r, 30)); buf = await renderSong(ac.sampleRate > 48000 ? 48000 : ac.sampleRate); busy = false; }
+    if (!buf) { busy = true; btn.textContent = 'Loading the song…'; const data = await (await fetch('song.mp3')).arrayBuffer(); buf = await new Promise((ok, no) => ac.decodeAudioData(data, ok, no)); busy = false; }
     play(offset);
   } catch (e) { busy = false; btn.textContent = 'Audio failed — tap to retry'; console.error(e); }
 });
@@ -621,8 +391,8 @@ barEl.addEventListener('pointerdown', e => { const r = barEl.getBoundingClientRe
 function frame() { const t = now(); draw(t); fill.style.width = (t / DUR * 100) + '%'; requestAnimationFrame(frame); }
 if (!window.__EXPORT) requestAnimationFrame(frame);
 
-// hooks used by the offline MP4 renderer (render.mjs)
-window.__song = { DUR, draw, renderSong };
+// hook used by the offline MP4 renderer (render.mjs)
+window.__song = { DUR, draw };
 </script>
 </body>
 </html>
